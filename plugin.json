@@ -1,0 +1,12 @@
+{
+  "name": "phone-preview",
+  "displayName": "Phone Preview Studio",
+  "version": "3.0.0",
+  "description": "Studio mobile per sviluppatori integrato in Antigravity (zero ADB, zero dipendenze): confronto side-by-side con sync scroll, ispettore DOM/box-model, audit mobile/WCAG/overflow/contrasto, console + JS REPL, monitor rete/throttling, safe area, tastiera, heatmap pollice e simulatori vista.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Apri il progetto in Phone Preview Studio e confronta Android Base con iPhone 16 Pro",
+    "Esegui l'audit mobile e controlla overflow, tap target e contrasto WCAG",
+    "Avvia Phone Preview Studio in locale con live reload e accesso Wi-Fi LAN"
+  ]
+}

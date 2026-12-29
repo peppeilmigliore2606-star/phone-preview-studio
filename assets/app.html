@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phone Preview Studio v3</title>
+  <style>
+    :root {
+      --bg: var(--color-background-primary, #0d1016);
+      --surface: var(--color-background-secondary, #151922);
+      --surface-2: var(--color-background-tertiary, #1e2432);
+      --border: var(--color-border-primary, #2a3142);
+      --text: var(--color-text-primary, #edf1f7);
+      --muted: var(--color-text-secondary, #8e98ad);
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --font: var(--font-sans, "Segoe UI", system-ui, -apple-system, sans-serif);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font);
+    }
+    .shell { display: flex; flex-direction: column; width: 100%; height: 100vh; }
+
+    /* Toolbars */
+    .bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .bar-secondary { background: color-mix(in srgb, var(--surface) 88%, var(--bg)); }
+
+    select, button.ctrl, input.num {
+      height: 25px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 11px;
+      font-family: inherit; outline: none; padding: 0 6px;
+    }
+    button.ctrl { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    button.ctrl:hover, select:hover { border-color: #4b556d; }
+    button.ctrl[aria-pressed="true"], button.ctrl.active {
+      border-color: var(--accent); background: rgba(59,130,246,0.22); color: #93c5fd;
+    }
+    input.num { width: 54px; text-align: center; }
+
+    .badge {
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok { border-color: rgba(34,197,94,0.45); color: #86efac; background: rgba(34,197,94,0.12); }
+    .badge.err { border-color: rgba(239,68,68,0.45); color: #fca5a5; background: rgba(239,68,68,0.14); }
+    .spacer { flex: 1; }
+
+    /* Stage */
+    .stage {
+      flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+      gap: 18px; padding: 10px 12px; overflow: auto;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(59,130,246,0.10), transparent 45%),
+        radial-gradient(circle at 82% 100%, rgba(139,92,246,0.10), transparent 45%),
+        var(--bg);
+    }
+
+    figure.pane {
+      margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      flex-shrink: 0;
+    }
+    figcaption {
+      font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px;
+    }
+
+    .phone-box { position: relative; }
+    .phone-shell {
+      position: absolute; top: 0; left: 0; transform-origin: 0 0;
+      background: linear-gradient(145deg, #282d3a, #101218 55%, #1c202a);
+      padding: var(--bt) var(--br) var(--bb) var(--bl);
+      border-radius: var(--or);
+      box-shadow: 0 18px 46px rgba(0,0,0,0.55), inset 0 0 0 1.5px rgba(255,255,255,0.13);
+    }
+
+    .screen {
+      position: relative; width: var(--sw); height: var(--sh);
+      border-radius: var(--ir); overflow: hidden; background: #fff;
+      display: flex; flex-direction: column;
+    }
+    .screen-content {
+      position: relative; flex: 1; width: 100%; height: 100%; background: #fff;
+    }
+    iframe.app-frame {
+      width: 100%; height: 100%; border: 0; display: block; background: #fff;
+    }
+
+    /* Hardware cutouts */
+    .cutout-island {
+      position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+      width: 102px; height: 26px; border-radius: 999px; background: #050608;
+      pointer-events: none; z-index: 8;
+    }
+    .cutout-punch {
+      position: absolute; top: 9px; left: 50%; transform: translateX(-50%);
+      width: 11px; height: 11px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2b3f70, #050608 72%);
+      pointer-events: none; z-index: 8;
+    }
+    .home-pill {
+      position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+      width: 112px; height: 4px; border-radius: 999px;
+      background: rgba(15,23,42,0.4); pointer-events: none; z-index: 8;
+    }
+
+    /* Overlays */
+    .ov-safe {
+      position: absolute; pointer-events: none; z-index: 12;
+      background: rgba(239, 68, 68, 0.24);
+      border: 1px dashed rgba(239, 68, 68, 0.65);
+      color: #fecaca; font-size: 10px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ov-kb {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 14;
+      pointer-events: none;
+      background: linear-gradient(180deg, #272c36, #1b1f27);
+      border-top: 1px solid rgba(255,255,255,0.14);
+      color: #cbd5e1; font-size: 13px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    }
+    .ov-kb small { font-size: 11px; color: #94a3b8; font-weight: 400; }
+    .ov-thumb {
+      position: absolute; inset: 0; pointer-events: none; z-index: 11;
+      background:
+        radial-gradient(circle at 92% 86%, rgba(34,197,94,0.22) 0%, rgba(34,197,94,0.18) 38%, rgba(245,158,11,0.20) 39%, rgba(245,158,11,0.18) 68%, rgba(239,68,68,0.22) 69%, rgba(239,68,68,0.22) 100%);
+    }
+
+    /* Vision filters */
+    .vis-protanopia iframe { filter: url(#f-protanopia); }
+    .vis-deuteranopia iframe { filter: url(#f-deuteranopia); }
+    .vis-tritanopia iframe { filter: url(#f-tritanopia); }
+    .vis-gray iframe { filter: grayscale(100%); }
+    .vis-blur iframe { filter: blur(1.8px); }
+    .vis-sun iframe { filter: brightness(1.32) contrast(0.62) saturate(0.75); }
+
+    /* Dev Drawer */
+    .drawer {
+      display: flex; flex-direction: column;
+      height: 185px; min-height: 30px;
+      background: var(--surface); border-top: 1px solid var(--border);
+    }
+    .drawer.collapsed { height: 30px; }
+    .drawer-tabs {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 8px; height: 30px; min-height: 30px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dtab {
+      height: 22px; padding: 0 8px; border: 0; border-radius: 5px;
+      background: transparent; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .dtab.active { background: var(--surface-2); color: var(--text); }
+    .drawer-body {
+      flex: 1; overflow: auto; padding: 6px 10px;
+      font: 11.5px/1.5 ui-monospace, Consolas, monospace;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .drawer.collapsed .drawer-body, .drawer.collapsed .repl-row { display: none; }
+
+    .log-row { white-space: pre-wrap; word-break: break-word; }
+    .log-error, .lvl-error { color: #f87171; }
+    .log-warn, .lvl-warn { color: #fbbf24; }
+    .log-info, .lvl-info { color: #93c5fd; }
+    .lvl-ok { color: #86efac; }
+
+    .repl-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 8px; border-top: 1px solid var(--border); background: var(--bg);
+    }
+    .repl-row input {
+      flex: 1; height: 22px; border: 0; background: transparent; color: var(--text);
+      font: 11.5px ui-monospace, Consolas, monospace; outline: none;
+    }
+
+    .net-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .net-table th, .net-table td { text-align: left; padding: 2px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .net-table th { color: var(--muted); font-weight: 600; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Offline SVG Color-Blindness Filters -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="f-protanopia"><feColorMatrix type="matrix" values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"/></filter>
+      <filter id="f-deuteranopia"><feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/></filter>
+      <filter id="f-tritanopia"><feColorMatrix type="matrix" values="0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"/></filter>
+    </defs>
+  </svg>
+
+  <div class="shell">
+    <!-- Row 1: Devices, Custom size, Rotation, Sync -->
+    <div class="bar">
+      <select id="dev-a" title="Dispositivo principale"></select>
+      <span id="custom-dims" class="hidden" style="display:inline-flex;align-items:center;gap:3px;">
+        <input id="cw" class="num" type="number" min="240" max="1400" value="390" title="Larghezza px" />
+        <span style="font-size:11px;color:var(--muted);">×</span>
+        <input id="ch" class="num" type="number" min="320" max="1800" value="844" title="Altezza px" />
+      </span>
+      <select id="dev-b" title="Confronta side-by-side"></select>
+      <button class="ctrl" id="btn-rot" aria-pressed="false" title="Ruota Portrait/Landscape">Ruota</button>
+      <button class="ctrl" id="btn-sync" aria-pressed="true" title="Sincronizza scroll tra i due dispositivi">Sync Scroll</button>
+      <button class="ctrl" id="btn-reload" title="Ricarica app dal disco">↻</button>
+      <span class="spacer"></span>
+      <span class="badge" id="fps-badge">FPS --</span>
+      <span class="badge ok" id="ovf-badge">No Overflow</span>
+    </div>
+
+    <!-- Row 2: Developer Debugging, Emulation & Accessibility -->
+    <div class="bar bar-secondary">
+      <button class="ctrl" id="btn-inspect" aria-pressed="false" title="Ispeziona elementi DOM e box model ($0)">Ispeziona</button>
+      <button class="ctrl" id="btn-safe" aria-pressed="false" title="Mostra zone Safe Area">Safe Area</button>
+      <button class="ctrl" id="btn-kbd" aria-pressed="false" title="Simula tastiera virtuale">Tastiera</button>
+      <button class="ctrl" id="btn-thumb" aria-pressed="false" title="Mappa raggiungibilità pollice (mano destra)">Pollice</button>
+      <button class="ctrl" id="btn-outlines" aria-pressed="false" title="Evidenzia bordi CSS elementi">Bordi</button>
+      <button class="ctrl" id="btn-chaos" aria-pressed="false" title="Stress testo (raddoppia testi + modifica inline)">Stress</button>
+      <button class="ctrl" id="btn-rtl" aria-pressed="false" title="Simula layout RTL">RTL</button>
+      <button class="ctrl" id="btn-motion" aria-pressed="false" title="Simula prefers-reduced-motion">No-Anim</button>
+
+      <select id="sel-theme" title="Emula prefers-color-scheme">
+        <option value="auto">Tema Auto</option>
+        <option value="light">Chiaro</option>
+        <option value="dark">Scuro</option>
+      </select>
+      <select id="sel-font" title="Scala testo (rem)">
+        <option value="85">Testo 85%</option>
+        <option value="100" selected>Testo 100%</option>
+        <option value="115">Testo 115%</option>
+        <option value="130">Testo 130%</option>
+        <option value="160">Testo 160%</option>
+        <option value="200">Testo 200%</option>
+      </select>
+      <select id="sel-net" title="Simula rete (fetch + XHR)">
+        <option value="ok">Rete OK</option>
+        <option value="slow">3G Lento</option>
+        <option value="off">Offline</option>
+      </select>
+      <select id="sel-vision" title="Simulatore vista e schermo">
+        <option value="none">Vista Normale</option>
+        <option value="protanopia">Protanopia</option>
+        <option value="deuteranopia">Deuteranopia</option>
+        <option value="tritanopia">Tritanopia</option>
+        <option value="gray">Scala Grigi</option>
+        <option value="blur">Sfocata</option>
+        <option value="sun">Luce Solare</option>
+      </select>
+    </div>
+
+    <!-- Phone Preview Stage -->
+    <main class="stage" id="stage"></main>
+
+    <!-- Bottom Collapsible Developer Drawer -->
+    <section class="drawer" id="drawer">
+      <div class="drawer-tabs">
+        <button class="dtab active" data-tab="console">Console (<span id="cnt-log">0</span>)</button>
+        <button class="dtab" data-tab="audit">Audit (<span id="cnt-audit">0</span>)</button>
+        <button class="dtab" data-tab="net">Rete (<span id="cnt-net">0</span>)</button>
+        <button class="dtab" data-tab="inspect">Ispettore</button>
+        <button class="dtab" data-tab="storage">Storage</button>
+        <span class="spacer"></span>
+        <button class="ctrl" id="btn-run-audit" title="Controlla overflow, tap target, contrasto WCAG, iOS zoom">Audit Schermata</button>
+        <button class="ctrl" id="btn-run-proj" title="Audit statico HTML/CSS/PWA/Manifest">Audit Progetto</button>
+        <button class="ctrl" id="btn-clear-drawer" title="Pulisci console e segni audit">Pulisci</button>
+        <button class="ctrl" id="btn-toggle-drawer" title="Espandi / Riduci pannello">▾</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+      <form class="repl-row" id="repl-form">
+        <span style="color:var(--accent);font-weight:700;">&gt;</span>
+        <input id="repl-input" type="text" placeholder="Esegui JS nel telefono (es. document.title, $0)..." spellcheck="false" />
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const DEVICES = {
+      androidbase:    { label: "Android Base 20:9",    os: "android", w: 360, h: 800, top: 32, bot: 48, or: 34, ir: 22, cutout: "punch",  group: "Android Base & Medi" },
+      androidcompact: { label: "Android Compact 16:9", os: "android", w: 360, h: 640, top: 24, bot: 48, or: 26, ir: 6,  cutout: "none",   group: "Android Base & Medi" },
+      redminote13:    { label: "Redmi Note 13",        os: "android", w: 393, h: 873, top: 34, bot: 48, or: 36, ir: 24, cutout: "punch",  group: "Android Base & Medi" },
+      galaxya55:      { label: "Galaxy A55",           os: "android", w: 384, h: 832, top: 32, bot: 48, or: 36, ir: 24, cutout: "punch",  group: "Android Base & Medi" },
+      iphone16pro:    { label: "iPhone 16 Pro",        os: "ios",     w: 393, h: 852, top: 59, bot: 34, or: 52, ir: 40, cutout: "island", group: "Flagship & iOS" },
+      iphone16promax: { label: "iPhone 16 Pro Max",    os: "ios",     w: 440, h: 956, top: 59, bot: 34, or: 54, ir: 42, cutout: "island", group: "Flagship & iOS" },
+      pixel9:         { label: "Pixel 9",              os: "android", w: 412, h: 915, top: 44, bot: 24, or: 44, ir: 32, cutout: "punch",  group: "Flagship & iOS" },
+      galaxys25:      { label: "Galaxy S25",           os: "android", w: 360, h: 780, top: 32, bot: 24, or: 38, ir: 26, cutout: "punch",  group: "Flagship & iOS" },
+      iphonese:       { label: "iPhone SE",            os: "ios",     w: 375, h: 667, top: 20, bot: 0,  or: 38, ir: 6,  cutout: "none",   group: "Flagship & iOS" },
+      ipadmini:       { label: "iPad Mini",            os: "ios",     w: 744, h: 1133,top: 24, bot: 20, or: 30, ir: 16, cutout: "none",   group: "Flagship & iOS" },
+      custom:         { label: "Custom (W×H)",         os: "android", w: 390, h: 844, top: 28, bot: 24, or: 28, ir: 16, cutout: "none",   group: "Personalizzato" },
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const STANDALONE = window.__PP_STANDALONE_CFG__ || null;
+
+    const state = {
+      source: { html: "", url: "", dir: "", entry: "index.html", title: "Phone Preview" },
+      activeTab: "console",
+      frames: [],
+      logs: [],
+      audits: [],
+      net: [],
+      inspected: null,
+      storage: null,
+    };
+
+    function populateSelects() {
+      const groups = {};
+      for (const [id, d] of Object.entries(DEVICES)) {
+        (groups[d.group] = groups[d.group] || []).push([id, d]);
+      }
+      for (const sel of [$("dev-a"), $("dev-b")]) {
+        sel.innerHTML = "";
+        if (sel.id === "dev-b") sel.add(new Option("Singolo (nessun confronto)", ""));
+        for (const [gName, items] of Object.entries(groups)) {
+          const og = document.createElement("optgroup");
+          og.label = gName;
+          for (const [id, d] of items) {
+            if (sel.id === "dev-b" && id === "custom") continue;
+            og.append(new Option(`${d.label} (${d.w}×${d.h})`, id));
+          }
+          sel.append(og);
+        }
+      }
+      $("dev-a").value = "androidbase";
+      $("dev-b").value = "";
+    }
+
+    const isOn = (id) => $(id).getAttribute("aria-pressed") === "true";
+    const toggleBtn = (id) => $(id).setAttribute("aria-pressed", String(!isOn(id)));
+
+    function postAll(pp, d) {
+      for (const f of state.frames) {
+        try { f.iframe.contentWindow.postMessage({ pp, d }, "*"); } catch {}
+      }
+    }
+
+    function applyProbeSettings(frame) {
+      const send = (pp, d) => { try { frame.iframe.contentWindow.postMessage({ pp, d }, "*"); } catch {} };
+      send("theme", $("sel-theme").value);
+      send("font", $("sel-font").value);
+      send("net", $("sel-net").value);
+      send("rtl", isOn("btn-rtl"));
+      send("motion", isOn("btn-motion"));
+      send("outlines", isOn("btn-outlines"));
+      send("inspect", isOn("btn-inspect"));
+      send("chaos", isOn("btn-chaos"));
+    }
+
+    function getDeviceSpec(id) {
+      if (id === "custom") {
+        return {
+          ...DEVICES.custom,
+          w: Math.max(240, Math.min(1400, Number($("cw").value) || 390)),
+          h: Math.max(320, Math.min(1800, Number($("ch").value) || 844)),
+        };
+      }
+      return DEVICES[id] || DEVICES.androidbase;
+    }
+
+    function buildPanes() {
+      const stage = $("stage");
+      stage.innerHTML = "";
+      state.frames = [];
+      const ids = [$("dev-a").value, $("dev-b").value].filter(Boolean);
+      $("custom-dims").classList.toggle("hidden", $("dev-a").value !== "custom");
+
+      for (const id of ids) {
+        const fig = document.createElement("figure");
+        fig.className = "pane";
+        const box = document.createElement("div");
+        box.className = "phone-box";
+        const shell = document.createElement("div");
+        shell.className = "phone-shell";
+        const screen = document.createElement("div");
+        screen.className = "screen";
+        const content = document.createElement("div");
+        content.className = "screen-content";
+        const iframe = document.createElement("iframe");
+        iframe.className = "app-frame";
+        iframe.title = getDeviceSpec(id).label;
+        iframe.sandbox = "allow-scripts allow-forms allow-modals allow-popups" + (STANDALONE ? " allow-same-origin" : "");
+
+        if (STANDALONE && state.source.url) {
+          iframe.src = state.source.url;
+        } else {
+          iframe.srcdoc = state.source.html ||
+            `<!doctype html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172a;color:#e2e8f0;font:14px/1.6 system-ui;padding:24px;text-align:center;">
+              <div><h2 style="margin:0 0 8px;">Phone Preview Studio v3</h2><p style="margin:0;color:#94a3b8;">Apri un'app con <code>open_phone_preview</code> per iniziare test, ispezione DOM e audit mobile.</p></div>
+            </body></html>`;
+        }
+
+        const cap = document.createElement("figcaption");
+        content.append(iframe);
+        screen.append(content);
+        shell.append(screen);
+        box.append(shell);
+        fig.append(box, cap);
+        stage.append(fig);
+        state.frames.push({ id, fig, box, shell, screen, content, iframe, cap });
+      }
+      layoutPanes();
+    }
+
+    function layoutPanes() {
+      const stage = $("stage");
+      const land = isOn("btn-rot");
+      const safe = isOn("btn-safe");
+      const kbd = isOn("btn-kbd");
+      const thumb = isOn("btn-thumb");
+      const vis = $("sel-vision").value;
+      const count = Math.max(1, state.frames.length);
+
+      for (const f of state.frames) {
+        const d = getDeviceSpec(f.id);
+        const w = land ? d.h : d.w;
+        const h = land ? d.w : d.h;
+        const pad = 12;
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const availW = Math.max(120, (stage.clientWidth - 24 - (count - 1) * 18) / count);
+        const availH = Math.max(120, stage.clientHeight - 36);
+        const scale = Math.max(0.22, Math.min(1, availW / totalW, availH / totalH));
+
+        f.shell.style.setProperty("--bt", `${pad}px`);
+        f.shell.style.setProperty("--br", `${pad}px`);
+        f.shell.style.setProperty("--bb", `${pad}px`);
+        f.shell.style.setProperty("--bl", `${pad}px`);
+        f.shell.style.setProperty("--or", `${d.or}px`);
+        f.shell.style.setProperty("--ir", `${d.ir}px`);
+        f.shell.style.setProperty("--sw", `${w}px`);
+        f.shell.style.setProperty("--sh", `${h}px`);
+        f.shell.style.transform = `scale(${scale.toFixed(4)})`;
+        f.box.style.width = `${Math.round(totalW * scale)}px`;
+        f.box.style.height = `${Math.round(totalH * scale)}px`;
+
+        f.content.className = "screen-content" + (vis !== "none" ? ` vis-${vis}` : "");
+        f.content.querySelectorAll(".cutout-island,.cutout-punch,.home-pill,.ov-safe,.ov-kb,.ov-thumb").forEach((n) => n.remove());
+
+        if (!land && d.cutout === "island") {
+          const c = document.createElement("div"); c.className = "cutout-island"; f.content.append(c);
+        } else if (!land && d.cutout === "punch") {
+          const c = document.createElement("div"); c.className = "cutout-punch"; f.content.append(c);
+        }
+        if (d.bot > 0 && d.os === "ios") {
+          const p = document.createElement("div"); p.className = "home-pill"; f.content.append(p);
+        }
+        if (safe) {
+          const addZone = (css, label) => {
+            const z = document.createElement("div"); z.className = "ov-safe"; z.style.cssText = css; z.textContent = label; f.content.append(z);
+          };
+          if (land && d.os === "ios" && d.top > 40) {
+            addZone(`top:0;bottom:0;left:0;width:${d.top}px;`, `${d.top}`);
+            addZone(`top:0;bottom:0;right:0;width:${d.top}px;`, `${d.top}`);
+          } else if (d.top > 0) {
+            addZone(`top:0;left:0;right:0;height:${d.top}px;`, `Safe Top ${d.top}px`);
+          }
+          const botH = land && d.bot ? 21 : d.bot;
+          if (botH > 0) addZone(`bottom:0;left:0;right:0;height:${botH}px;`, `Safe Bottom ${botH}px`);
+        }
+        if (kbd) {
+          const kh = land ? 200 : (d.os === "ios" ? 336 : 300);
+          const kb = document.createElement("div");
+          kb.className = "ov-kb";
+          kb.style.height = kh + "px";
+          kb.innerHTML = `<span>Tastiera Virtuale (${d.os.toUpperCase()})</span><small>${kh}px coperti</small>`;
+          f.content.append(kb);
+        }
+        if (thumb) {
+          const th = document.createElement("div");
+          th.className = "ov-thumb";
+          f.content.append(th);
+        }
+        f.cap.textContent = `${d.label} · ${w}×${h}px · ${Math.round(scale * 100)}%`;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderDrawer() {
+      $("cnt-log").textContent = state.logs.length;
+      $("cnt-audit").textContent = state.audits.length;
+      $("cnt-net").textContent = state.net.length;
+      const body = $("drawer-body");
+      $("repl-form").classList.toggle("hidden", state.activeTab !== "console");
+
+      if (state.activeTab === "console") {
+        if (!state.logs.length) {
+          body.innerHTML = `<div style="color:var(--muted)">Console pronta. Qui appaiono console.log/warn/error, errori JS e output del REPL.</div>`;
+          return;
+        }
+        body.innerHTML = state.logs.map((l) =>
+          `<div class="log-row log-${l.k}">[${l.dev}] ${escapeHtml(l.m)}</div>`
+        ).join("");
+        body.scrollTop = body.scrollHeight;
+      } else if (state.activeTab === "audit") {
+        if (!state.audits.length) {
+          body.innerHTML = `<div style="color:var(--muted)">Premi "Audit Schermata" (overflow, tap target, contrasto WCAG, iOS zoom) o "Audit Progetto".</div>`;
+          return;
+        }
+        body.innerHTML = state.audits.map((a) =>
+          `<div class="log-row lvl-${a.level}">[${a.level.toUpperCase()}] [${escapeHtml(a.category)}] ${escapeHtml(a.msg)} ${a.sel ? "(" + escapeHtml(a.sel) + ")" : ""}</div>`
+        ).join("");
+      } else if (state.activeTab === "net") {
+        if (!state.net.length) {
+          body.innerHTML = `<div style="color:var(--muted)">Nessuna chiamata fetch/XHR registrata. Cambia "Rete" in alto per testare 3G Lento o Offline.</div>`;
+          return;
+        }
+        body.innerHTML = `<table class="net-table"><thead><tr><th>Metodo</th><th>Stato</th><th>Tempo</th><th>URL</th></tr></thead><tbody>` +
+          state.net.map((n) => `<tr><td>${escapeHtml(n.method)}</td><td class="${n.err || n.status >= 400 ? "lvl-error" : "lvl-ok"}">${n.err || n.status}</td><td>${n.ms}ms</td><td>${escapeHtml(n.url)}</td></tr>`).join("") +
+          `</tbody></table>`;
+      } else if (state.activeTab === "inspect") {
+        const d = state.inspected;
+        if (!d) {
+          body.innerHTML = `<div style="color:var(--muted)">Attiva "Ispeziona" e clicca un elemento nel telefono per vedere box-model, font, colori, z-index e salvarlo in $0.</div>`;
+          return;
+        }
+        body.innerHTML = `
+          <div class="lvl-info" style="font-weight:700;">$0 = ${escapeHtml(d.sel)} (${d.w} × ${d.h} px · role: ${escapeHtml(d.role)})</div>
+          <div>Font: ${escapeHtml(d.font)} · z-index: ${escapeHtml(d.z)}</div>
+          <div>Color: ${escapeHtml(d.color)} · Background: ${escapeHtml(d.bg)}</div>
+          <div>Padding: ${escapeHtml(d.pad)} · Margin: ${escapeHtml(d.mar)}</div>
+        `;
+      } else if (state.activeTab === "storage") {
+        const s = state.storage;
+        if (!s) {
+          body.innerHTML = `<div style="color:var(--muted)">Caricamento info ambiente...</div>`;
+          return;
+        }
+        const renderStore = (title, st) => {
+          if (!st.ok) return `<div class="lvl-warn">${title}: ${escapeHtml(st.error)}</div>`;
+          const entries = Object.entries(st.items);
+          if (!entries.length) return `<div>${title}: (vuoto)</div>`;
+          return `<div><strong>${title}</strong>: ` + entries.map(([k, v]) => `${escapeHtml(k)}=${escapeHtml(v)}`).join(" | ") + `</div>`;
+        };
+        body.innerHTML = `
+          <div class="lvl-info">Viewport: ${escapeHtml(s.viewport)} · DPR: ${s.dpr} · Nodi DOM: ${s.domNodes} · lang: ${escapeHtml(s.lang)} · dir: ${escapeHtml(s.dir)}</div>
+          ${renderStore("localStorage", s.localStorage)}
+          ${renderStore("sessionStorage", s.sessionStorage)}
+          <div>Cookies: ${escapeHtml(s.cookies)}</div>
+        `;
+      }
+    }
+
+    function setTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll(".dtab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      $("drawer").classList.remove("collapsed");
+      renderDrawer();
+      if (tab === "storage") postAll("storage");
+    }
+
+    // MCP Apps JSON-RPC Bridge
+    let rpcId = 1;
+    const pending = new Map();
+    function rpc(method, params) {
+      return new Promise((resolve) => {
+        const id = rpcId++;
+        pending.set(id, resolve);
+        window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+      });
+    }
+    async function callServerTool(name, args = {}) {
+      const res = await rpc("tools/call", { name, arguments: args });
+      if (res?.isError) {
+        state.logs.push({ k: "error", dev: "MCP", m: res.content?.[0]?.text || "Errore" });
+        setTab("console");
+      } else if (res?.structuredContent) {
+        handleServerPayload(res.structuredContent);
+      }
+    }
+
+    function handleServerPayload(p) {
+      if (!p) return;
+      if (p.tool === "audit_project" && p.audit) {
+        state.audits = (p.audit.findings || []).map((f) => ({
+          level: f.level,
+          category: "Progetto",
+          msg: f.msg,
+          sel: "",
+        }));
+        setTab("audit");
+        return;
+      }
+      if (p.device && DEVICES[p.device]) $("dev-a").value = p.device;
+      if (p.compare_device !== undefined && (p.compare_device === "" || DEVICES[p.compare_device])) {
+        $("dev-b").value = p.compare_device;
+      }
+      state.source = {
+        html: p.html || state.source.html,
+        url: p.url || "",
+        dir: p.dir || state.source.dir,
+        entry: p.entry || state.source.entry,
+        title: p.title || state.source.title,
+      };
+      if (p.warnings && p.warnings.length) {
+        p.warnings.forEach((w) => state.logs.push({ k: "warn", dev: "Preview", m: w }));
+      }
+      buildPanes();
+      renderDrawer();
+    }
+
+    // Incoming messages from iframes (dev_probe.js) and Antigravity host
+    window.addEventListener("message", (e) => {
+      const m = e.data || {};
+      const srcFrame = state.frames.find((f) => f.iframe.contentWindow === e.source);
+      if (srcFrame && m.pp) {
+        const devName = getDeviceSpec(srcFrame.id).label;
+        if (m.pp === "ready") {
+          applyProbeSettings(srcFrame);
+        } else if (m.pp === "log") {
+          state.logs.push({ k: m.d.k || "log", dev: devName, m: m.d.m });
+          if (state.logs.length > 250) state.logs.shift();
+          renderDrawer();
+        } else if (m.pp === "net") {
+          state.net.unshift(m.d);
+          if (state.net.length > 100) state.net.pop();
+          renderDrawer();
+        } else if (m.pp === "audit") {
+          const items = (m.d.issues || []).map((i) => ({ ...i, category: `${devName} · ${i.category}` }));
+          if (!items.length) {
+            state.audits.push({ level: "ok", category: devName, msg: `Nessun problema mobile rilevato (${m.d.vw}px).`, sel: "" });
+          } else {
+            state.audits.push(...items);
+          }
+          setTab("audit");
+        } else if (m.pp === "inspect") {
+          state.inspected = m.d;
+          setTab("inspect");
+        } else if (m.pp === "storage") {
+          state.storage = m.d;
+          if (state.activeTab === "storage") renderDrawer();
+        } else if (m.pp === "perf" && srcFrame === state.frames[0]) {
+          $("fps-badge").textContent = `FPS ${m.d.fps} · ${m.d.domNodes} nodi`;
+          $("ovf-badge").textContent = m.d.overflow ? "Overflow X!" : "No Overflow";
+          $("ovf-badge").className = "badge " + (m.d.overflow ? "err" : "ok");
+        } else if (m.pp === "scroll" && isOn("btn-sync") && state.frames.length > 1) {
+          for (const other of state.frames) {
+            if (other !== srcFrame) {
+              try { other.iframe.contentWindow.postMessage({ pp: "syncScroll", d: m.d }, "*"); } catch {}
+            }
+          }
+        }
+        return;
+      }
+
+      if (e.source === window.parent && window.parent !== window && m.jsonrpc === "2.0") {
+        if (m.id !== undefined && pending.has(m.id)) {
+          const fn = pending.get(m.id);
+          pending.delete(m.id);
+          fn(m.result);
+        } else if (m.method === "ui/notifications/tool-result" && m.params?.structuredContent) {
+          handleServerPayload(m.params.structuredContent);
+        } else if (m.method === "ui/notifications/host-context-changed") {
+          const vars = m.params?.styles?.variables;
+          if (vars) for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+        }
+      }
+    });
+
+    // Event wiring
+    populateSelects();
+    $("dev-a").onchange = $("dev-b").onchange = buildPanes;
+    $("cw").onchange = $("ch").onchange = layoutPanes;
+    ["btn-rot", "btn-safe", "btn-kbd", "btn-thumb"].forEach((id) => {
+      $(id).onclick = () => { toggleBtn(id); layoutPanes(); };
+    });
+    $("btn-sync").onclick = () => toggleBtn("btn-sync");
+    $("btn-inspect").onclick = () => { toggleBtn("btn-inspect"); postAll("inspect", isOn("btn-inspect")); };
+    $("btn-outlines").onclick = () => { toggleBtn("btn-outlines"); postAll("outlines", isOn("btn-outlines")); };
+    $("btn-chaos").onclick = () => { toggleBtn("btn-chaos"); postAll("chaos", isOn("btn-chaos")); };
+    $("btn-rtl").onclick = () => { toggleBtn("btn-rtl"); postAll("rtl", isOn("btn-rtl")); };
+    $("btn-motion").onclick = () => { toggleBtn("btn-motion"); postAll("motion", isOn("btn-motion")); };
+    $("sel-theme").onchange = () => postAll("theme", $("sel-theme").value);
+    $("sel-font").onchange = () => postAll("font", $("sel-font").value);
+    $("sel-net").onchange = () => postAll("net", $("sel-net").value);
+    $("sel-vision").onchange = layoutPanes;
+
+    document.querySelectorAll(".dtab").forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+    $("btn-toggle-drawer").onclick = () => {
+      const collapsed = $("drawer").classList.toggle("collapsed");
+      $("btn-toggle-drawer").textContent = collapsed ? "▴" : "▾";
+      setTimeout(layoutPanes, 40);
+    };
+    $("btn-run-audit").onclick = () => {
+      state.audits = [];
+      for (const f of state.frames) {
+        const minTap = getDeviceSpec(f.id).os === "ios" ? 44 : 48;
+        try { f.iframe.contentWindow.postMessage({ pp: "audit", d: minTap }, "*"); } catch {}
+      }
+      setTab("audit");
+    };
+    $("btn-clear-drawer").onclick = () => {
+      state.logs = []; state.audits = []; state.net = [];
+      postAll("clearAudit");
+      renderDrawer();
+    };
+    $("repl-form").onsubmit = (e) => {
+      e.preventDefault();
+      const code = $("repl-input").value.trim();
+      if (!code) return;
+      state.logs.push({ k: "log", dev: "REPL", m: "> " + code });
+      if (state.frames[0]) {
+        try { state.frames[0].iframe.contentWindow.postMessage({ pp: "eval", d: code }, "*"); } catch {}
+      }
+      $("repl-input").value = "";
+      renderDrawer();
+    };
+
+    new ResizeObserver(layoutPanes).observe($("stage"));
+
+    // Boot: Standalone Chrome server vs Integrated Antigravity MCP App
+    if (STANDALONE) {
+      if (STANDALONE.device && DEVICES[STANDALONE.device]) $("dev-a").value = STANDALONE.device;
+      if (STANDALONE.compare_device && DEVICES[STANDALONE.compare_device]) $("dev-b").value = STANDALONE.compare_device;
+      state.source.url = STANDALONE.url || "";
+      buildPanes();
+      $("btn-reload").onclick = () => { for (const f of state.frames) f.iframe.src = state.source.url; };
+      $("btn-run-proj").onclick = async () => {
+        const r = await fetch("/api/audit");
+        const data = await r.json();
+        if (data.ok) handleServerPayload({ tool: "audit_project", audit: data });
+        else { state.logs.push({ k: "warn", dev: "Audit", m: data.error || "Richiede --dir" }); setTab("console"); }
+      };
+      if (STANDALONE.watch) {
+        let lastSig = null;
+        setInterval(async () => {
+          try {
+            const { sig } = await (await fetch("/api/mtime", { cache: "no-store" })).json();
+            if (lastSig && sig !== lastSig) $("btn-reload").onclick();
+            lastSig = sig;
+          } catch {}
+        }, 1200);
+      }
+    } else {
+      buildPanes();
+      $("btn-reload").onclick = () => callServerTool("app_reload_preview", {
+        dir: state.source.dir, entry: state.source.entry, device: $("dev-a").value,
+      });
+      $("btn-run-proj").onclick = () => callServerTool("audit_project", { dir: state.source.dir || undefined });
+      rpc("ui/initialize", {
+        protocolVersion: "2026-01-26",
+        appInfo: { name: "Phone Preview Studio", version: "3.0.0" },
+        appCapabilities: {},
+      }).then((res) => {
+        const vars = res?.hostContext?.styles?.variables;
+        if (vars) for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+        window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+      }).catch(() => {});
+    }
+    renderDrawer();
+  </script>
+</body>
+</html>
