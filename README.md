@@ -4,7 +4,7 @@
 
 # Phone Preview Studio
 
-**Lightweight, zero-ADB mobile developer studio plugin (MCP App) for Google Antigravity.**
+**Lightweight mobile developer studio plugin (MCP App) for Google Antigravity.**
 
 Preview, compare, inspect, and audit mobile web apps directly inside Antigravity's side pane — with **zero external dependencies** (Python 3 stdlib + offline HTML/CSS/JS), built to stay snappy even on **8 GB RAM** laptops.
 
@@ -23,7 +23,7 @@ Preview, compare, inspect, and audit mobile web apps directly inside Antigravity
 ## 🇬🇧 English Guide
 
 ### Why I built it
-Running a full Android Emulator takes 2–4 GB of RAM and slows down lightweight laptops. **Phone Preview Studio** gives you a fast, zero-ADB mobile preview and debugging studio directly inside **Google Antigravity** (plus an optional standalone Chrome + Wi-Fi LAN server for testing on your real phone over the same network).
+Running a full Android Emulator takes 2–4 GB of RAM and slows down lightweight laptops. **Phone Preview Studio** gives you a fast, lightweight mobile preview and debugging studio directly inside **Google Antigravity** (plus an optional standalone Chrome + Wi-Fi LAN server for testing on your real phone over the same network).
 
 ### Key Developer Features
 - **Side-by-Side Devices + Sync Scroll + Custom `W×H`** — compare two phones side by side (e.g., `Android Base 360×800` + `iPhone 16 Pro 393×852`) with synced scrolling, orientation toggle, and custom viewport dimensions.
@@ -57,7 +57,7 @@ Running a full Android Emulator takes 2–4 GB of RAM and slows down lightweight
 
 ### Optional Standalone Server (Chrome + Wi-Fi LAN)
 ```powershell
-# Static folder with live reload + Wi-Fi URL for real phones (zero ADB)
+# Static folder with live reload + Wi-Fi URL for real phones
 python "$env:USERPROFILE\.gemini\config\plugins\phone-preview\scripts\phone_preview.py" --dir "C:\path\to\app" --lan
 
 # Existing dev server (Vite, Next.js, React, FastAPI, Flask)
@@ -72,7 +72,7 @@ When using `--url`, optionally include `<script src="http://127.0.0.1:8765/probe
 
 ## 🇮🇹 Guida in Italiano
 
-**Plugin MCP App per Google Antigravity** (zero ADB, zero emulatori pesanti, zero dipendenze esterne) che integra uno **studio mobile completo per sviluppatori** direttamente nel pannello laterale di Antigravity — con supporto opzionale per server locale su Google Chrome e test via Wi-Fi LAN.
+**Plugin MCP App per Google Antigravity** (leggero, zero emulatori pesanti, zero dipendenze esterne) che integra uno **studio mobile completo per sviluppatori** direttamente nel pannello laterale di Antigravity — con supporto opzionale per server locale su Google Chrome e test via Wi-Fi LAN.
 
 ### Come installarlo e usarlo in Antigravity
 1. **Requisiti:** Python 3.10+ nel `PATH` (nessun `pip install`, nessun Node.js).

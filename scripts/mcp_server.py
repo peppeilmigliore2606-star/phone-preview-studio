@@ -1,4 +1,4 @@
-"""Phone Preview v3.0 — ADB-free MCP App stdio server (Python 3 stdlib only).
+"""Phone Preview v3.0 — Lightweight MCP App stdio server (Python 3 stdlib only).
 
 Exposes:
 - Resource: ui://phone-preview/app.html (text/html;profile=mcp-app)
@@ -173,7 +173,7 @@ TOOLS = [
         "name": "open_phone_preview",
         "title": "Phone Preview Studio",
         "description": (
-            "Opens or updates the integrated ADB-free Phone Preview Developer Studio inside Antigravity "
+            "Opens or updates the integrated Phone Preview Developer Studio inside Antigravity "
             "with side-by-side device comparison, DOM inspector, WCAG/overflow/tap-target audit, console+REPL, "
             "network throttling, safe-area/keyboard/reachability overlays, and vision simulators."
         ),
@@ -195,7 +195,7 @@ TOOLS = [
         "title": "Audit Project Mobile Readiness",
         "description": (
             "Runs a static mobile-readiness & config audit on HTML, CSS (100vh/100vw/widths), PWA manifest, "
-            "AndroidManifest.xml, and Info.plist without requiring ADB or an emulator."
+            "AndroidManifest.xml, and Info.plist without requiring an emulator."
         ),
         "inputSchema": {
             "type": "object",
@@ -331,7 +331,7 @@ def handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
             "resources": [{
                 "uri": APP_URI,
                 "name": "Phone Preview Studio UI",
-                "description": "ADB-free mobile developer preview studio inside Antigravity.",
+                "description": "Lightweight mobile developer preview studio inside Antigravity.",
                 "mimeType": "text/html;profile=mcp-app",
             }]
         })

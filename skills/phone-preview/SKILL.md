@@ -1,9 +1,9 @@
 ---
 name: phone-preview
-description: ADB-free Developer Mobile Studio integrated inside Antigravity (side pane & sidebar MCP App) with side-by-side device comparison, synced scrolling, DOM box-model inspector, automated WCAG/contrast/overflow/tap-target audits, console + JS REPL, fetch/XHR network monitor & throttling, safe-area/keyboard/thumb-reach overlays, and vision-deficiency simulators. Use whenever developing or testing mobile web apps, responsive layouts, or interactive UI mockups.
+description: Lightweight Developer Mobile Studio integrated inside Antigravity (side pane & sidebar MCP App) with side-by-side device comparison, synced scrolling, DOM box-model inspector, automated WCAG/contrast/overflow/tap-target audits, console + JS REPL, fetch/XHR network monitor & throttling, safe-area/keyboard/thumb-reach overlays, and vision-deficiency simulators. Use whenever developing or testing mobile web apps, responsive layouts, or interactive UI mockups.
 ---
 
-# Phone Preview Studio v3.0 (Zero ADB · Developer Edition)
+# Phone Preview Studio v3.0 (Developer Edition)
 
 All integrated tools live on MCP server `phone-preview_phone-preview`.
 

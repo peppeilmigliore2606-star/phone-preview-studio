@@ -1,9 +1,9 @@
-"""Phone Preview v3.0 — Standalone local dev server (optional Chrome launcher, zero ADB).
+"""Phone Preview v3.0 — Standalone local dev server (optional Chrome launcher, zero dependencies).
 
 Features:
 - Serves static project folders (--dir) with live reload + auto-injected dev_probe.js
 - Wraps running dev servers (--url http://localhost:5173) and exposes /probe.js
-- Optional --lan flag to test on a real phone over Wi-Fi without ADB
+- Optional --lan flag to test on a real phone over Wi-Fi
 - Optional --audit DIR CLI check
 - Exclusively launches Google Chrome (never Microsoft Edge)
 """
@@ -192,7 +192,7 @@ def serve(args: argparse.Namespace) -> int:
 
 
 def parse_args() -> argparse.Namespace:
-    ap = argparse.ArgumentParser(description="Phone Preview v3.0 — Developer Mobile Studio (zero ADB).")
+    ap = argparse.ArgumentParser(description="Phone Preview v3.0 — Developer Mobile Studio.")
     ap.add_argument("--dir", help="Cartella progetto web statico (live reload attivo).")
     ap.add_argument("--url", help="URL server di sviluppo locale (es. http://localhost:5173).")
     ap.add_argument("--entry", default="index.html", help="File HTML iniziale dentro --dir.")
